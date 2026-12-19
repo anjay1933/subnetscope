@@ -8,8 +8,10 @@ questions: *Is emission concentrating? Is a validator copying weights? Did a
 miner split into Sybils? Is our incentive mechanism gameable?* SubnetScope
 turns a metagraph snapshot into a single health score with named deductions,
 concrete anomaly evidence, and a local stress-test harness that injects
-attacks into your incentive design **before** mainnet — no chain access, no
-API key, no dependencies (Python 3.10+ standard library only).
+attacks into your incentive design **before** mainnet. Offline analysis needs
+no chain access and no API key; an optional Taostats adapter fetches live
+subnets with a free API key. No dependencies (Python 3.10+ standard library
+only).
 
 ## Quick start
 
@@ -27,6 +29,13 @@ python3 -m subnetscope analyze examples/sample.json --json
 
 # 3) Stress-test an incentive design (inject attacks, check detection)
 python3 -m subnetscope stress examples/sample.json
+
+# 4) Live snapshot via Taostats (free key: https://taostats.io/pro/api-keys)
+export TAOSTATS_API_KEY=<your key>
+python3 -m subnetscope fetch --netuid 1 --out snap.json --html report.html
+
+# 5) Diff two snapshots over time (health, incentive movers, UID churn)
+python3 -m subnetscope compare yesterday.json today.json
 
 # Tests
 python3 -m unittest discover -s tests -v
@@ -55,6 +64,10 @@ Stress tests (inject attack -> detected?):
 | Weight copying | Cosine similarity ≥ 0.98 between validator weight vectors |
 | Sybil split | ≥3 miners, identical incentive, identical supporting-validator set |
 | Emission anomalies | Emission-per-incentive ratio outliers (z ≥ 2.5 **and** >20% from median) |
+| Stale validators | Permit holders with no weight update for >1000 blocks (live data) |
+| Coldkey concentration | One coldkey behind ≥3 miner UIDs / >30% of miner incentive |
+| Deregistration risk | `in_danger` miners + zero-incentive, non-immune miners |
+| Snapshot diff | `compare`: health delta, top incentive movers, new/gone UIDs |
 | Health score | 0–100, grade A–F, every deduction named with its point cost |
 
 ## Stress tests (testing-framework angle)
@@ -70,30 +83,42 @@ own mechanism parameters in CI before deploying incentive changes.
 Any JSON snapshot with a `neurons` list (see `examples/sample.json`):
 `uid`, `hotkey`, `stake`, `incentive`, `emission`, `trust`, `consensus`,
 `validator_trust`, `dividends`, `is_validator`, and `weights`
-(`{uid: weight}` dict or list). Exporting from a live metagraph with the
-Bittensor SDK is a ~15-line script; SubnetScope deliberately stays
-dependency-free and offline so it runs anywhere, including CI.
+(`{uid: weight}` dict or list), plus optional live fields `coldkey`,
+`updated`, `active`, `in_danger`, `is_immune`, `registered_at_block`.
+`fetch` builds exactly this format from the Taostats v1 API
+(`/v1/subnets/metagraph` + `/v1/validators/weights`, spec verified
+2026-12-19); RAO amounts are converted to alpha/TAO units. The API has
+no keyless tier (HTTP 401 without a key, probed 2026-12-19) and the
+retired `/api/...` endpoints return HTTP 410, so the adapter targets
+`/v1` only. Note: the v1 metagraph response has no per-neuron `trust`
+field, so trust is 0 for live snapshots.
 
 ## Project layout
 
 ```
 subnetscope/
-  core.py       metrics, anomaly detectors, health score
+  core.py       metrics, anomaly detectors, health score, snapshot diff
   simulate.py   deterministic sample generator + attack injection + stress test
+  taostats.py   Taostats v1 live adapter (free API key required)
   report.py     self-contained HTML dashboard (no external assets)
-  cli.py        sample / analyze / stress / demo commands
-tests/          10 unit tests (metrics, detectors, pipeline, HTML)
-examples/       sample.json + report.html (generated)
+  cli.py        sample / analyze / stress / demo / fetch / compare commands
+tests/          16 unit tests (metrics, detectors, pipeline, HTML, adapter, diff)
+examples/       sample.json, report.html, taostats-fixture.json, screenshots/
 PITCH.md        hackathon pitch / go-to-market summary
 ```
 
 ## Honest status
 
 Prototype built during the hackathon. Working today: offline analysis,
-anomaly detection, stress tests, HTML dashboard, tests. Not yet: live chain
-fetching (needs Bittensor SDK / Taostats key — planned adapter), historical
-time-series, alerting webhooks. Sample data is synthetic and labelled as
-such; no live-subnet claims are made.
+6 anomaly detectors, stress tests, snapshot diff, HTML dashboard, 16 tests,
+and a Taostats v1 adapter whose conversion/pagination are unit-tested
+against a fixture shaped like the published API spec
+(`examples/taostats-fixture.json`, synthetic values, labelled as such).
+Not yet verified: a live end-to-end `fetch`, because it needs a personal
+(free) Taostats API key — with a key set, the command above is the test.
+Not yet built: scheduled snapshots / time-series storage, alerting
+webhooks. Sample data is synthetic and labelled as such; no live-subnet
+health claims are made.
 
 ## License
 
