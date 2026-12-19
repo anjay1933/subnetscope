@@ -24,6 +24,9 @@ def render_html(report: dict) -> str:
             ("Emission HHI", m["emission_hhi"]),
             ("Top-10 share", f'{m["top10_incentive_share"]:.1%}'),
             ("Avg trust", m["avg_trust"]),
+            ("Stale validators", m.get("stale_validators", 0)),
+            ("Top coldkey share", f'{m.get("top_coldkey_incentive_share", 0):.1%}'),
+            ("In-danger miners", m.get("in_danger_miners", 0)),
         ])
     deductions = "".join(f"<li>{_esc(d)}</li>" for d in h["deductions"]) or "<li>None</li>"
     top_rows = "".join(
@@ -42,7 +45,12 @@ def render_html(report: dict) -> str:
         f'<p>Emission outliers: <b>{len(a["emission_outliers"])}</b> '
         f'{_esc(a["emission_outliers"])}</p>'
         f'<p>Sybil clusters: <b>{len(a["sybil_clusters"])}</b> '
-        f'{_esc(a["sybil_clusters"])}</p>')
+        f'{_esc(a["sybil_clusters"])}</p>'
+        f'<p>Stale validators: <b>{len(a.get("stale_validators", []))}</b> '
+        f'{_esc(a.get("stale_validators", []))}</p>'
+        f'<p>Coldkey concentration: <b>{len(a.get("coldkey_concentration", []))}</b> '
+        f'{_esc(a.get("coldkey_concentration", []))}</p>'
+        f'<p>Deregistration risk: {_esc(a.get("deregistration_risk", {}))}</p>')
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

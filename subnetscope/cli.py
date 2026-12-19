@@ -12,7 +12,7 @@ import argparse
 import json
 import sys
 
-from .core import analyze, load_snapshot, parse_snapshot
+from .core import analyze, compare_snapshots, load_snapshot, parse_snapshot
 from .report import render_html
 from .simulate import generate_snapshot, stress_test
 
@@ -30,7 +30,10 @@ def _print_report(report):
           f"| top10 share {m['top10_incentive_share']:.1%}")
     print(f"Anomalies: weight-copy pairs={len(a['weight_copy_pairs'])} "
           f"emission outliers={len(a['emission_outliers'])} "
-          f"sybil clusters={len(a['sybil_clusters'])}")
+          f"sybil clusters={len(a['sybil_clusters'])} "
+          f"stale validators={len(a['stale_validators'])} "
+          f"coldkey clusters={len(a['coldkey_concentration'])} "
+          f"in-danger miners={len(a['deregistration_risk']['in_danger_uids'])}")
     if a["weight_copy_pairs"]:
         print(f"  weight-copy: {a['weight_copy_pairs']}")
     if a["sybil_clusters"]:
@@ -58,6 +61,17 @@ def main(argv=None):
     d = sub.add_parser("demo", help="sample + analyze + stress in one go")
     d.add_argument("--html", help="write HTML dashboard to this path")
     d.add_argument("--seed", type=int, default=42)
+
+    f = sub.add_parser("fetch", help="fetch live snapshot from Taostats (needs TAOSTATS_API_KEY)")
+    f.add_argument("--netuid", type=int, required=True)
+    f.add_argument("--out", help="also save the raw snapshot JSON here")
+    f.add_argument("--html", help="also write an HTML dashboard to this path")
+    f.add_argument("--no-weights", action="store_true",
+                   help="skip validator weights (faster; disables copy/Sybil detectors)")
+
+    c = sub.add_parser("compare", help="diff two snapshots: health, movers, churn")
+    c.add_argument("old")
+    c.add_argument("new")
 
     args = p.parse_args(argv)
 
@@ -103,6 +117,35 @@ def main(argv=None):
             with open(args.html, "w", encoding="utf-8") as fh:
                 fh.write(render_html(report))
             print(f"\nDashboard: {args.html}")
+        return 0
+
+    if args.cmd == "fetch":
+        from .taostats import TaostatsError, fetch_snapshot
+        try:
+            snap = fetch_snapshot(args.netuid, with_weights=not args.no_weights)
+        except TaostatsError as exc:
+            print(f"fetch failed: {exc}", file=sys.stderr)
+            return 2
+        if args.out:
+            with open(args.out, "w", encoding="utf-8") as fh:
+                json.dump(snap, fh, indent=2)
+            print(f"Wrote {args.out} ({len(snap['neurons'])} neurons, "
+                  f"block {snap['block']})")
+        meta, neurons = parse_snapshot(snap)
+        report = analyze(meta, neurons)
+        _print_report(report)
+        if args.html:
+            with open(args.html, "w", encoding="utf-8") as fh:
+                fh.write(render_html(report))
+            print(f"Dashboard: {args.html}")
+        return 0
+
+    if args.cmd == "compare":
+        with open(args.old, encoding="utf-8") as fh:
+            old = json.load(fh)
+        with open(args.new, encoding="utf-8") as fh:
+            new = json.load(fh)
+        print(json.dumps(compare_snapshots(old, new), indent=2))
         return 0
 
     return 1
