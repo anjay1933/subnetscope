@@ -149,3 +149,14 @@ class TestCompare(unittest.TestCase):
         self.assertLess(diff["health_delta"], 0)
         self.assertEqual(diff["top_incentive_movers"][0]["uid"], info["uid"])
         self.assertEqual(len(diff["gone_uids"]), 1)
+
+class TestV3(unittest.TestCase):
+    def test_recommendations_and_validator_concentration(self):
+        snap=generate_snapshot(seed=42)
+        meta,neurons=parse_snapshot(snap); r=analyze(meta,neurons)
+        self.assertTrue(r["recommendations"])
+        self.assertIn("validator_stake_hhi", r["metrics"])
+    def test_ci_gate(self):
+        from subnetscope.cli import main
+        self.assertEqual(main(["analyze","examples/sample.json","--fail-under","10"]),0)
+        self.assertEqual(main(["analyze","examples/sample.json","--fail-under","101"]),3)

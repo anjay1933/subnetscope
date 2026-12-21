@@ -38,6 +38,7 @@ def _print_report(report):
         print(f"  weight-copy: {a['weight_copy_pairs']}")
     if a["sybil_clusters"]:
         print(f"  sybil: {a['sybil_clusters']}")
+    for r in report.get("recommendations",[]): print(f"  -> {r}")
 
 
 def main(argv=None):
@@ -54,6 +55,7 @@ def main(argv=None):
     a.add_argument("snapshot")
     a.add_argument("--html", help="also write an HTML dashboard to this path")
     a.add_argument("--json", action="store_true", help="print full JSON report")
+    a.add_argument("--fail-under", type=float, help="CI gate: exit 3 if health score below this")
 
     t = sub.add_parser("stress", help="run incentive-mechanism stress tests")
     t.add_argument("snapshot")
@@ -94,6 +96,9 @@ def main(argv=None):
             with open(args.html, "w", encoding="utf-8") as fh:
                 fh.write(render_html(report))
             print(f"Dashboard: {args.html}")
+        if args.fail_under is not None and report["health"]["score"] < args.fail_under:
+            print(f"CI gate FAILED: health {report['health']['score']} < {args.fail_under}", file=sys.stderr)
+            return 3
         return 0
 
     if args.cmd == "stress":

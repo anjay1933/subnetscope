@@ -102,7 +102,7 @@ subnetscope/
   taostats.py   Taostats v1 live adapter (free API key required)
   report.py     self-contained HTML dashboard (no external assets)
   cli.py        sample / analyze / stress / demo / fetch / compare commands
-tests/          16 unit tests (metrics, detectors, pipeline, HTML, adapter, diff)
+tests/          18 unit tests (metrics, detectors, pipeline, HTML, adapter, diff)
 examples/       sample.json, report.html, taostats-fixture.json, screenshots/
 PITCH.md        hackathon pitch / go-to-market summary
 ```
@@ -110,7 +110,7 @@ PITCH.md        hackathon pitch / go-to-market summary
 ## Honest status
 
 Prototype built during the hackathon. Working today: offline analysis,
-6 anomaly detectors, stress tests, snapshot diff, HTML dashboard, 16 tests,
+6 anomaly detectors, stress tests, snapshot diff, HTML dashboard, 18 tests,
 and a Taostats v1 adapter whose conversion/pagination are unit-tested
 against a fixture shaped like the published API spec
 (`examples/taostats-fixture.json`, synthetic values, labelled as such).
@@ -123,3 +123,8 @@ health claims are made.
 ## License
 
 MIT
+
+## v3 (2026-12-21)
+- Actionable `recommendations[]` in every report (copy/Sybil/stale/coldkey/concentration).
+- Validator stake concentration metrics (`validator_stake_hhi`, top validator share).
+- CI gate: `python3 -m subnetscope analyze snap.json --fail-under 70` (exit 3 below threshold) + GitHub Actions workflow running tests, demo, and gate on every push.

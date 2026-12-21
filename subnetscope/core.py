@@ -291,6 +291,8 @@ def analyze(meta, neurons) -> dict:
         "avg_consensus": round(statistics.mean([n.consensus for n in miners]), 4) if miners else 0,
         "stale_validators": len(stale),
         "top_coldkey_incentive_share": coldkeys[0]["incentive_share"] if coldkeys else 0,
+        "validator_stake_hhi": round(hhi([n.stake for n in validators]),4),
+        "top_validator_stake_share": round(top_share([n.stake for n in validators],1),4),
         "in_danger_miners": len(dereg["in_danger_uids"]),
     }
 
@@ -326,10 +328,19 @@ def analyze(meta, neurons) -> dict:
     grade = ("A" if score >= 85 else "B" if score >= 70 else
              "C" if score >= 55 else "D" if score >= 40 else "F")
 
+    recommendations=[]
+    if copy_pairs: recommendations.append("Investigate weight-copying validator pairs; consider commit-reveal or copy penalties.")
+    if sybils: recommendations.append("Review Sybil clusters for shared infrastructure/coldkeys before rewarding.")
+    if stale: recommendations.append("Ping stale validators to update weights or rotate permits.")
+    if coldkeys and coldkeys[0]["incentive_share"]>0.3: recommendations.append("Cap per-coldkey incentive or add operator-diversity incentives.")
+    if m["top10_incentive_share"]>0.6: recommendations.append("Flatten reward curve: top-10 concentration is high.")
+    if m["validator_stake_hhi"]>0.25: recommendations.append("Validator stake is concentrated (HHI>0.25); encourage delegation spread.")
+    if not recommendations: recommendations.append("No action required; keep monitoring with compare snapshots.")
     top_miners = sorted(miners, key=lambda n: -n.incentive)[:10]
     return {
         "meta": meta, "metrics": m,
         "health": {"score": score, "grade": grade, "deductions": reasons},
+        "recommendations": recommendations,
         "anomalies": {"weight_copy_pairs": copy_pairs,
                       "emission_outliers": outliers,
                       "sybil_clusters": sybils,
